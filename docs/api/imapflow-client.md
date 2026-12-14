@@ -42,7 +42,7 @@ Creates a new IMAP client instance.
   - `disableAutoEnable` (Boolean) - Do not ENABLE ([RFC 5161](https://www.rfc-editor.org/rfc/rfc5161.html)) supported extensions automatically
   - `disableIMAP4rev2` (Boolean) - Do not enable IMAP4rev2 ([RFC 9051](https://www.rfc-editor.org/rfc/rfc9051.html)) mode even if the server advertises it, and do not treat the advertisement as support for anything IMAP4rev2 implies
   - `qresync` (Boolean) - Use QRESYNC ([RFC 7162](https://www.rfc-editor.org/rfc/rfc7162.html)) instead of CONDSTORE. EXPUNGE notifications then include the UID
-  - `uidOnly` (Boolean) - Switch the session to UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html)). `connect()` rejects with the code `UidOnlyNotSupported` if the server lacks it. See [UIDONLY and Message Limits](../guides/uidonly.md)
+  - `uidOnly` (Boolean|String) - Switch the session to UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html)). With `true`, `connect()` rejects with the code `UidOnlyNotSupported` if the server lacks it. With `'auto'` the mode is used only where the server offers it. See [UIDONLY and Message Limits](../guides/uidonly.md)
   - `maxIdleTime` (Number) - If set, break and restart IDLE every `maxIdleTime` ms
   - `missingIdleCommand` (String) - Command to run if IDLE is not supported: `'NOOP'` (default), `'SELECT'` or `'STATUS'`
   - `connectionTimeout` (Number) - Time budget in ms for a usable transport, covering DNS, proxy negotiation and the TCP/TLS handshake (default: 90000). Expiry rejects with code `CONNECT_TIMEOUT`
@@ -1103,7 +1103,7 @@ Set of IMAP extensions that have been activated for this connection (via the `EN
 
 ### uidOnly
 
-`true` when the session is in UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html), the `uidOnly` option): messages are addressed by UID only.
+`true` when the session is in UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html), the `uidOnly` option): messages are addressed by UID only. With `uidOnly: 'auto'` this is how to tell whether the server offered the mode.
 
 **Type:** Boolean
 

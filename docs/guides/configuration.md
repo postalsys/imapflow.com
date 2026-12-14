@@ -569,11 +569,11 @@ Also enable the [QRESYNC extension (RFC 7162)](https://www.rfc-editor.org/rfc/rf
 
 ### uidOnly
 
-Switch the session to [UIDONLY mode (RFC 9586)](https://www.rfc-editor.org/rfc/rfc9586.html), where the server keeps no message sequence numbers and every message is addressed by its UID. Defaults to `false`. `connect()` rejects with the code `UidOnlyNotSupported` when the server does not offer the mode. On a server with a message limit ([RFC 9738](https://www.rfc-editor.org/rfc/rfc9738.html), Yahoo among them) fetches, searches and changes that cover more messages are then sent as several commands. See [UIDONLY and Message Limits](./uidonly.md):
+Switch the session to [UIDONLY mode (RFC 9586)](https://www.rfc-editor.org/rfc/rfc9586.html), where the server keeps no message sequence numbers and every message is addressed by its UID. Defaults to `false`. With `true`, `connect()` rejects with the code `UidOnlyNotSupported` when the server does not offer the mode. With `'auto'` (since 2.15.0) the mode is used where the server offers it and the session stays a regular one where it does not, `client.uidOnly` tells which. On a server with a message limit ([RFC 9738](https://www.rfc-editor.org/rfc/rfc9738.html), Yahoo among them) fetches, searches and changes that cover more messages are then sent as several commands. See [UIDONLY and Message Limits](./uidonly.md):
 
 ```js
 {
-    uidOnly: true
+    uidOnly: true // or 'auto'
 }
 ```
 

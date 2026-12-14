@@ -11,6 +11,12 @@ Some servers, Yahoo Mail and AOL among them, offer two extensions that change ho
 
 ImapFlow supports both since version 2.13.0. UIDONLY is opt-in through the `uidOnly` option, and on such a session ImapFlow splits what it sends so that no command goes over the limit.
 
+| `uidOnly` | Server offers UIDONLY | Server does not |
+| --- | --- | --- |
+| `false` (default) | Regular session | Regular session |
+| `true` | UIDONLY session | `connect()` rejects with `UidOnlyNotSupported` |
+| `'auto'` (since 2.15.0) | UIDONLY session | Regular session |
+
 ## Turning UIDONLY On
 
 ```js title="A UIDONLY session"
@@ -41,6 +47,24 @@ try {
 ```
 
 The mode lasts for the whole connection, it can not be turned off again.
+
+## Letting the Server Decide
+
+A server tells that it offers the mode by listing `UIDONLY` among its capabilities. With `uidOnly: 'auto'` ImapFlow reads that for you: the session is switched where the server offers the mode and stays a regular one where it does not, so the same setting works for every account. `client.uidOnly` tells which kind of session you got.
+
+```js title="One setting for every server"
+const client = new ImapFlow({ host, port: 993, secure: true, auth, uidOnly: 'auto' });
+await client.connect(); // never rejects over a missing UIDONLY
+
+if (client.uidOnly) {
+    console.log('UIDONLY session, at most', client.messageLimit, 'messages per command');
+}
+
+// works on both kinds of session, as long as every range is a UID range
+let uids = await client.search({ seen: false }, { uid: true });
+```
+
+Use `'auto'` only if your code addresses every message by UID (`{ uid: true }` on every call) and reads `uid` rather than `seq` from results and events. A call with sequence numbers works on a regular session and throws `UidRequired` on a UIDONLY one, so code that mixes the two would fail on some servers only. Do not decide by host name: Yahoo's server also answers for AOL and for partner domains under other names.
 
 ## What Changes on a UIDONLY Session
 
@@ -106,7 +130,7 @@ To get the rest, repeat the command for the UIDs below `event.uid`.
 
 | Code | When |
 | --- | --- |
-| `UidOnlyNotSupported` | `connect()` with `uidOnly: true` on a server without UIDONLY |
+| `UidOnlyNotSupported` | `connect()` with `uidOnly: true` on a server without UIDONLY. Not raised with `uidOnly: 'auto'` |
 | `UidRequired` | A range or a search without `{ uid: true }` on a UIDONLY session |
 | `PartialOperation` | A split change failed after a part of it was applied |
 | `MessageLimitExceeded` | The server refused a command over its limit, or would not list a range that had to be walked |
