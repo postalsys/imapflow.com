@@ -286,6 +286,8 @@ const client = new ImapFlow({
 });
 ```
 
+Yahoo limits a command to 1000 messages in its UIDONLY mode and differs from other servers in a few more ways (keywords, change notifications). See [UIDONLY and Message Limits](../guides/uidonly.md#yahoo-mail-notes).
+
 ## What's Next?
 
 - Learn about [Configuration Options](../guides/configuration.md)

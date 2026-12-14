@@ -22,6 +22,7 @@ const sidebars: SidebarsConfig = {
         'guides/fetching-messages',
         'guides/searching',
         'guides/mailbox-management',
+        'guides/uidonly',
       ],
     },
     {

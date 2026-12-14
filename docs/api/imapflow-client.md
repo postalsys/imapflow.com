@@ -34,7 +34,7 @@ Creates a new IMAP client instance.
   - `tls` (Object) - Additional TLS options passed to Node.js `tls.connect()`
   - `proxy` (String) - Proxy URL. Supports HTTP CONNECT (`http:`, `https:`) and SOCKS (`socks:`, `socks4:`, `socks4a:`, `socks5:`) proxies. IPv6 proxy endpoints use URL form, e.g. `socks5://[2001:db8::1]:1080`
   - `transport` (Object) - Opens the connection through this transport instead of Node.js `net` and `tls`, see [Transport Functions](#transport-functions) and [Custom Transport](../guides/configuration.md#custom-transport). Can not be combined with `proxy`
-  - `clientInfo` (Object) - Client identification sent with the ID command ([RFC 2971](https://www.rfc-editor.org/rfc/rfc2971.html)): `name`, `version`, `os`, `vendor`, `support-url`, `date` and any other field
+  - `clientInfo` (Object) - Client identification sent with the ID command ([RFC 2971](https://www.rfc-editor.org/rfc/rfc2971.html)): `name`, `version`, `os`, `os-version`, `vendor`, `support-url`, `date` and any other field. `os` and `os-version` default to what the runtime reports, unless either is set
   - `disableAutoIdle` (Boolean) - Do not start IDLE ([RFC 2177](https://www.rfc-editor.org/rfc/rfc2177.html)) automatically when the connection is inactive
   - `autoIdleDelay` (Number|String) - How long in ms the connection has to be inactive before IDLE starts automatically (default: 15000). Capped below `socketTimeout`. Use `disableAutoIdle` to turn auto-IDLE off rather than a very large delay
   - `disableCompression` (Boolean) - Do not use COMPRESS=DEFLATE ([RFC 4978](https://www.rfc-editor.org/rfc/rfc4978.html)) even if the server supports it
@@ -42,6 +42,7 @@ Creates a new IMAP client instance.
   - `disableAutoEnable` (Boolean) - Do not ENABLE ([RFC 5161](https://www.rfc-editor.org/rfc/rfc5161.html)) supported extensions automatically
   - `disableIMAP4rev2` (Boolean) - Do not enable IMAP4rev2 ([RFC 9051](https://www.rfc-editor.org/rfc/rfc9051.html)) mode even if the server advertises it, and do not treat the advertisement as support for anything IMAP4rev2 implies
   - `qresync` (Boolean) - Use QRESYNC ([RFC 7162](https://www.rfc-editor.org/rfc/rfc7162.html)) instead of CONDSTORE. EXPUNGE notifications then include the UID
+  - `uidOnly` (Boolean) - Switch the session to UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html)). `connect()` rejects with the code `UidOnlyNotSupported` if the server lacks it. See [UIDONLY and Message Limits](../guides/uidonly.md)
   - `maxIdleTime` (Number) - If set, break and restart IDLE every `maxIdleTime` ms
   - `missingIdleCommand` (String) - Command to run if IDLE is not supported: `'NOOP'` (default), `'SELECT'` or `'STATUS'`
   - `connectionTimeout` (Number) - Time budget in ms for a usable transport, covering DNS, proxy negotiation and the TCP/TLS handshake (default: 90000). Expiry rejects with code `CONNECT_TIMEOUT`
@@ -657,7 +658,7 @@ Searches for messages in the currently selected mailbox.
   - `labels` (Object) - Gmail label filter, compiled into an `X-GM-RAW` query: `{ has: ['Work'], not: ['Spam'] }`. `has` matches messages carrying all listed labels, `not` excludes messages carrying any of them
 - `options` (Object) - Search options
   - `uid` (Boolean) - Return UIDs instead of sequence numbers
-  - `returnOptions` (Array) - Request ESEARCH ([RFC 4731](https://www.rfc-editor.org/rfc/rfc4731.html)) result. Each entry is one of `'MIN'`, `'MAX'`, `'COUNT'`, `'ALL'`, or `{ partial: '1:100' }` ([RFC 9394](https://www.rfc-editor.org/rfc/rfc9394.html)). When provided, returns an `ESearchResult` instead of a plain array (the client falls back to deriving `min`/`max`/`count`/`all` if the server lacks ESEARCH).
+  - `returnOptions` (Array) - Request ESEARCH ([RFC 4731](https://www.rfc-editor.org/rfc/rfc4731.html)) result. Each entry is one of `'MIN'`, `'MAX'`, `'COUNT'`, `'ALL'`, or `{ partial: '1:100' }` ([RFC 9394](https://www.rfc-editor.org/rfc/rfc9394.html)). When provided, returns an `ESearchResult` instead of a plain array (the client falls back to deriving `min`/`max`/`count`/`all` if the server lacks ESEARCH, and a lone `partial` also works on a server that has PARTIAL without ESEARCH).
 
 **Returns:** Promise&lt;Number[] | ESearchResult | false | undefined&gt; - `undefined` if no mailbox is selected
 
@@ -873,7 +874,7 @@ Appends a message to a mailbox.
 
 - `path` (String|Array) - Destination mailbox
 - `content` (String|Buffer|Uint8Array) - Message content (RFC 822 format)
-- `flags` (Array) - Optional flags. Flags the destination does not accept are dropped with a warning logged
+- `flags` (Array) - Optional flags. Flags the destination does not accept are dropped with a warning logged when the destination is the selected mailbox. A server with a fixed set of keywords (Yahoo) refuses an append with another keyword, the error then has the code `AppendFlagsRejected` and `details.keywords`
 - `idate` (Date|String) - Optional internal date
 
 **Returns:** Promise&lt;AppendResponseObject | false&gt;
@@ -881,7 +882,9 @@ Appends a message to a mailbox.
 - `destination` (String) - Full path of the mailbox the message was uploaded to
 - `uid` (Number) - UID of appended message (if UIDPLUS extension)
 - `uidValidity` (BigInt) - Mailbox UIDVALIDITY (if UIDPLUS extension)
-- `seq` (Number) - Sequence number, if the destination is the currently selected mailbox
+- `seq` (Number) - Sequence number, if the destination is the currently selected mailbox. Not set on a UIDONLY session
+
+The message is sent only after the server accepted the command, so a refused append never puts message content on the wire.
 
 **Example:**
 
@@ -965,7 +968,7 @@ Emitted once for every message deleted from the currently open mailbox. Not emit
 client.on('expunge', (data) => {
     console.log('Path:', data.path);
     console.log('Sequence:', data.seq);
-    // If QRESYNC enabled or the server sent VANISHED:
+    // If QRESYNC or UIDONLY is enabled, or the server sent VANISHED:
     console.log('UID:', data.uid);
     console.log('Vanished:', data.vanished); // true for a VANISHED response
     console.log('Earlier:', data.earlier); // true for VANISHED (EARLIER)
@@ -1016,6 +1019,19 @@ Emitted when the server sends a response with the ALERT response code ([RFC 9051
 ```js
 client.on('alert', (alert) => {
     console.log(`Server alert (${alert.response}): ${alert.message}`);
+});
+```
+
+### Event: 'messageLimit'
+
+Emitted when the server applied a command to only a part of the messages it addressed and said so with the MESSAGELIMIT response code ([RFC 9738](https://www.rfc-editor.org/rfc/rfc9738.html)). The method that sent the command returns that part as if it were everything. Not emitted on a UIDONLY session (`uidOnly: true`), where such commands are split before they are sent.
+
+```js
+client.on('messageLimit', (event) => {
+    console.log('Path:', event.path);
+    console.log('Command:', event.command); // e.g. 'UID FETCH'
+    console.log('Limit:', event.limit); // the most messages per command
+    console.log('Lowest UID processed:', event.uid); // missing if the server did not report it
 });
 ```
 
@@ -1075,7 +1091,7 @@ Whether the connection is usable (connected and authenticated).
 
 ### capabilities
 
-Map of capabilities reported by the server. Keys are capability names, values are `true` for toggleable capabilities (e.g. `UIDPLUS`) or a number for capabilities with a value (e.g. `APPENDLIMIT`).
+Map of capabilities reported by the server. Keys are capability names, values are `true` for toggleable capabilities (e.g. `UIDPLUS`) or a number for capabilities with a value (e.g. `APPENDLIMIT`, `MESSAGELIMIT`).
 
 **Type:** Map&lt;string, boolean | number&gt;
 
@@ -1084,6 +1100,18 @@ Map of capabilities reported by the server. Keys are capability names, values ar
 Set of IMAP extensions that have been activated for this connection (via the `ENABLE` command, [RFC 5161](https://www.rfc-editor.org/rfc/rfc5161.html)), usually `CONDSTORE` and `UTF8=ACCEPT` if the server supports them. The set contains `IMAP4REV2` when the session runs in IMAP4rev2 mode.
 
 **Type:** Set&lt;string&gt;
+
+### uidOnly
+
+`true` when the session is in UIDONLY mode ([RFC 9586](https://www.rfc-editor.org/rfc/rfc9586.html), the `uidOnly` option): messages are addressed by UID only.
+
+**Type:** Boolean
+
+### messageLimit
+
+The most messages the server handles in one command ([RFC 9738](https://www.rfc-editor.org/rfc/rfc9738.html) MESSAGELIMIT), `false` when it advertises no limit.
+
+**Type:** Number | false
 
 ### host
 
@@ -1331,6 +1359,7 @@ Any other resource the server reports is added under its lowercased name with th
 ## See Also
 
 - [Configuration Guide](../guides/configuration.md)
+- [UIDONLY and Message Limits](../guides/uidonly.md)
 - [Basic Usage](../guides/basic-usage.md)
 - [Fetching Messages](../guides/fetching-messages.md)
 - [Examples](../examples/fetching-messages.md)

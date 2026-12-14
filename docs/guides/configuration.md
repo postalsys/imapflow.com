@@ -450,7 +450,7 @@ A mailbox lock held longer than this, in milliseconds, logs a `Mailbox lock held
 
 ### clientInfo
 
-Client identification sent to the server with the [ID extension (RFC 2971)](https://www.rfc-editor.org/rfc/rfc2971.html), when the server supports it. Your values are merged over the defaults, which are `name: 'imapflow'`, the library `version`, `vendor: 'Postal Systems'` and a `support-url`. Diacritics are stripped from string values:
+Client identification sent to the server with the [ID extension (RFC 2971)](https://www.rfc-editor.org/rfc/rfc2971.html), when the server supports it. Your values are merged over the defaults, which are `name: 'imapflow'`, the library `version`, `vendor: 'Postal Systems'`, a `support-url`, and where the runtime reports them `os` (the platform name, such as `linux`) and `os-version` (the OS release from `node:os`). The two OS fields are only added when you set neither of them, so `clientInfo: { os: false }` leaves both out. Diacritics are stripped from string values:
 
 ```js
 {
@@ -564,6 +564,16 @@ Also enable the [QRESYNC extension (RFC 7162)](https://www.rfc-editor.org/rfc/rf
 ```js
 {
     qresync: true
+}
+```
+
+### uidOnly
+
+Switch the session to [UIDONLY mode (RFC 9586)](https://www.rfc-editor.org/rfc/rfc9586.html), where the server keeps no message sequence numbers and every message is addressed by its UID. Defaults to `false`. `connect()` rejects with the code `UidOnlyNotSupported` when the server does not offer the mode. On a server with a message limit ([RFC 9738](https://www.rfc-editor.org/rfc/rfc9738.html), Yahoo among them) fetches, searches and changes that cover more messages are then sent as several commands. See [UIDONLY and Message Limits](./uidonly.md):
+
+```js
+{
+    uidOnly: true
 }
 ```
 

@@ -419,7 +419,7 @@ let page = await client.search({ all: true }, {
 console.log(page.partial); // { range: '1:100', messages: '...' }
 ```
 
-If the server does not support ESEARCH, ImapFlow runs a regular search and derives `count`, `min`, `max` and `all` from the result itself. `partial` cannot be derived that way, so a request for only `partial` returns the plain array of numbers.
+If the server does not support ESEARCH, ImapFlow runs a regular search and derives `count`, `min`, `max` and `all` from the result itself. `partial` cannot be derived that way. A server that has PARTIAL without ESEARCH (Yahoo) still gets the request when `partial` is the only return option, and the page comes back as `{ partial: { range, messages } }`. On any other server a request for only `partial` returns the plain array of numbers.
 
 ## Using Search Results
 
